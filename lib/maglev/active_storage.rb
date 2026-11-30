@@ -10,10 +10,14 @@ module Maglev
       has_one_attached :file
 
       # Must run *after* Active Storage's own after_commit callback (registered
-      # by has_one_attached above), which is what actually writes the file:
-      # upstream prepended it and hits ActiveStorage::FileNotFoundError on any
-      # Rails version that defers the upload to after_commit (8.1).
-      after_commit :save_metadata_now, on: :create
+      # by has_one_attached above), which is what actually uploads the file.
+      # `prepend: true` gives that order under both settings of
+      # run_after_transaction_callbacks_in_order_defined: with the legacy
+      # (reverse) order -- load_defaults < 7.1 -- the prepended callback runs
+      # last; with in-order callbacks Rails forces prepend itself and runs them
+      # in definition order. Without it, legacy-order apps analyze the file
+      # before it exists and raise ActiveStorage::FileNotFoundError.
+      after_commit :save_metadata_now, on: :create, prepend: true
 
       delegate :url, :download, to: :file
     end

@@ -3,15 +3,22 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch/PR cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   tests:
     name: Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     services:
       postgres:
-        image: postgres:13.8
+        image: postgres:18
         env:
           POSTGRES_USER: "maglev"
           POSTGRES_PASSWORD: "password"
@@ -21,36 +28,39 @@ jobs:
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
 
       mysql:
-        image: mysql:8.0
+        image: mysql:9.7
         env:
           MYSQL_DATABASE: "maglev_engine_test"
           MYSQL_ROOT_PASSWORD: "password"
         ports:
           - 3306:3306
         options: >-
-          --health-cmd "mysqladmin ping"
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -ppassword --silent"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
 
       mariadb:
-        image: mariadb:11.8
+        image: mariadb:12.3
         env:
           MARIADB_DATABASE: "maglev_engine_test"
           MARIADB_ROOT_PASSWORD: "password"
         ports:
           - 3307:3306
-        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=3
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
 
     strategy:
+      # Let every combination finish: one failing leg must not hide the others.
+      fail-fast: false
       matrix:
         gemfile: ["Gemfile.rails_7_2", "Gemfile"]
         database: [postgres, sqlite, mysql, mariadb]
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
+      # Ruby version comes from .ruby-version (exact patch, same as local dev).
       - name: Setup Ruby and install gems using ${{ matrix.gemfile }}
         uses: ruby/setup-ruby@v1
         with:
