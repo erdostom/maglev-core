@@ -39,6 +39,12 @@ describe 'Maglev::Editor::Assets', type: :request do
                params: { asset: { file: fixture_file_upload('spec/fixtures/files/asset.jpg', 'image/jpeg') } }
           expect(response).to be_created
         end.to change(Maglev::Asset, :count).by(1)
+
+        asset = Maglev::Asset.order(:id).last
+        expect(asset.file).to be_attached
+        expect(asset.file.download).to eq(File.binread('spec/fixtures/files/asset.jpg'))
+        expect(asset.filename).to eq('asset.jpg')
+        expect([asset.width, asset.height]).to all(be_present)
       end
     end
 

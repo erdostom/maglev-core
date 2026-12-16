@@ -35,6 +35,11 @@ Rails.application.configure do
 
   config.active_storage.variant_processor = :vips
 
+  # Reproduce the after_commit ordering of apps not yet on load_defaults 8.0:
+  # callbacks run in reverse order of declaration. Maglev supports those apps,
+  # and the Active Storage upload ordering bug only shows up with this setting.
+  config.active_record.run_after_transaction_callbacks_in_order_defined = false
+
   # Tell Action Mailer not to deliver emails to the real world.
   # The :test delivery method accumulates sent emails in the
   # ActionMailer::Base.deliveries array.

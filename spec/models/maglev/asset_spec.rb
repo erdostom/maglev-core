@@ -21,6 +21,11 @@ RSpec.describe Maglev::Asset, type: :model do
     it 'sets the width and height of the image' do
       asset.save
       expect(asset.width).to eq 800
+      expect(asset.file.download).to eq(
+        File.binread(Rails.root.join('../fixtures/files/asset.jpg').to_s)
+      )
+      expect(asset.filename).to eq('asset.jpg')
+      expect(asset.byte_size).to be_positive
     end
   end
 

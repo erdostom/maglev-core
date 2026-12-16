@@ -9,11 +9,12 @@ module Maglev
     included do
       has_one_attached :file
 
-      # Must run *after* Active Storage's own after_commit callback (registered
-      # by has_one_attached above), which is what actually writes the file:
-      # upstream prepended it and hits ActiveStorage::FileNotFoundError on any
-      # Rails version that defers the upload to after_commit (8.1).
-      after_commit :save_metadata_now, on: :create
+      # Active Storage uploads a newly attached file in its own after_commit callback
+      # (registered by has_one_attached above). after_commit callbacks run in reverse
+      # order of declaration, so `prepend: true` is what makes this run *after* the
+      # upload: without it, file.analyze downloads a key that has no bytes yet and raises
+      # ActiveStorage::FileNotFoundError, aborting the chain before the upload happens.
+      after_commit :save_metadata_now, on: :create, prepend: true
 
       delegate :url, :download, to: :file
     end
